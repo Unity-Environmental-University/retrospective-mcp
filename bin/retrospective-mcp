@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Retrospective MCP Server - stdio interface
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+export PYTHONPATH="${REPO_ROOT}:${PYTHONPATH:-}"
+exec python3 "${REPO_ROOT}/retrospective_mcp/server.py" "$@"
