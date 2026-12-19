@@ -5,6 +5,7 @@ Crafted by The Great Demon to expose all flaws
 """
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,31 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent))
 
 from retrospective_mcp.server import RetroServer, _substring_search, _load_retro_files
+
+
+class TestStdio(unittest.TestCase):
+    def test_client_can_initialize_and_discover_tools(self):
+        for requested, expected in (("2025-03-26", "2025-03-26"), ("unknown", "2025-11-25")):
+            with self.subTest(requested=requested):
+                requests = [
+                    {"id": 0, "method": "initialize", "params": {"protocolVersion": requested}},
+                    {"method": "notifications/initialized"},
+                    {"id": 1, "method": "ping"},
+                    {"id": 2, "method": "tools/list"},
+                ]
+                proc = subprocess.run(
+                    [sys.executable, str(Path(__file__).parent / "retrospective_mcp/server.py")],
+                    input="".join(json.dumps({"jsonrpc": "2.0", **r}) + "\n" for r in requests),
+                    capture_output=True, text=True, check=True, timeout=10,
+                )
+                responses = [json.loads(line) for line in proc.stdout.splitlines()]
+                self.assertEqual([r["id"] for r in responses], [0, 1, 2])
+                init = responses[0]["result"]
+                self.assertEqual(init["protocolVersion"], expected)
+                self.assertIn("tools", init["capabilities"])
+                self.assertEqual(init["serverInfo"]["name"], "retrospective-mcp")
+                self.assertEqual(responses[1]["result"], {})
+                self.assertIn("retro_search", [t["name"] for t in responses[2]["result"]["tools"]])
 
 
 class TestRetroServer(unittest.TestCase):
