@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict
 
+PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
+
 
 # Configurable data directory - defaults to sibling lisa_brain but can be overridden
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -188,9 +190,18 @@ def main():
         try:
             req = json.loads(line)
             method = req.get('method')
+            if 'id' not in req:
+                continue  # JSON-RPC notifications have no response.
             _id = req.get('id')
             if method == 'initialize':
-                resp = {"jsonrpc": "2.0", "id": _id, "result": {"serverInfo": {"name": "retrospective-mcp", "version": "0.1.0"}}}
+                requested = (req.get("params") or {}).get("protocolVersion")
+                resp = {"jsonrpc": "2.0", "id": _id, "result": {
+                    "protocolVersion": requested if requested in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[-1],
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "retrospective-mcp", "version": "0.1.0"},
+                }}
+            elif method == 'ping':
+                resp = {"jsonrpc": "2.0", "id": _id, "result": {}}
             elif method == 'tools/list':
                 resp = {"jsonrpc": "2.0", "id": _id, "result": list_tools()}
             elif method == 'tools/call':
